@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cotizador de impresión 3D</title>
+<meta name="claude:search" content="Calculadora para cotizar pedidos de impresión 3D con varias piezas. Suma filamento, luz, desgaste, mano de obra, atención al cliente, packaging, riesgo de falla, comisiones e impuestos, y da un precio sugerido con desglose en barras y una comparación contra el rango de precios de la competencia. Guarda un historial de pedidos con estado y fecha de entrega. Parecida a un presupuestador u hoja de costos para un negocio de impresión.">
+<meta name="theme-color" content="#0a5cff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cotizador 3D">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#14161a,#eef0f3);--soft:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e3e6eb,#262b35);--card:light-dark(#f5f6f8,#161a22);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.05;margin:0}
+input,select{display:block;width:100%;margin-top:4px;font:16px Figtree,system-ui,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input:focus,select:focus{outline:3px solid var(--blue);outline-offset:1px;border-color:var(--blue)}
+button{font:600 16px Figtree,system-ui,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:2px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{border-bottom:6px solid var(--blue);padding:22px 16px 18px}
+.wrap{max-width:1240px;margin:0 auto}
+header h1{font-size:clamp(30px,5vw,46px)}
+header p{margin:6px 0 0;color:var(--soft)}
+main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;padding:20px 16px 24px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;margin:0 0 18px;padding:0 0 0 18px;border-left:6px solid var(--c,var(--blue))}
+legend{font-weight:800;font-size:19px;padding:0;margin-bottom:8px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 14px}
+label{display:block;font-size:14px;color:var(--soft)}
+.note{font-size:13px;color:var(--soft);margin:6px 0 0}
+.item{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) repeat(3,minmax(0,1fr)) 44px;gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}
+.item button{padding:0;width:44px;font-size:20px}
+@media(max-width:620px){.item{grid-template-columns:repeat(2,minmax(0,1fr))}.item .nm{grid-column:1/-1}.item button{width:100%}}
+</style>
+<header><div class="wrap">
+<h1>Cotizador de impresión 3D</h1>
+<p>Arma el pedido pieza por pieza: suma todos los costos reales, no solo el filamento, y te da un precio que deja margen para reinvertir y crecer.</p>
+</div></header>
+<main class="wrap">
+<form id="f" onsubmit="return false">
+<fieldset style="--c:var(--blue)"><legend>Pedido</legend>
+<div class="g">
+<label>Cliente o nombre del pedido<input id="nombre" type="text" value="Pesa con logo"></label>
+</div>
+<div id="items"></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+<button type="button" id="add">Agregar pieza</button>
+</div>
+<p class="note">Gramos y horas por pieza salen de Bambu Studio al laminar. La cantidad multiplica las dos.</p></fieldset>
+
+<fieldset style="--c:var(--red)"><legend>Precios de filamento ($/kg)</legend>
+<div class="g">
+<label>PLA<input id="p_PLA" type="number" min="0" step="1" value="400"></label>
+<label>PLA Silk / Matte<input id="p_SILK" type="number" min="0" step="1" value="480"></label>
+<label>PETG<input id="p_PETG" type="number" min="0" step="1" value="420"></label>
+<label>TPU<input id="p_TPU" type="number" min="0" step="1" value="600"></label>
+<label>ABS / ASA<input id="p_ABS" type="number" min="0" step="1" value="450"></label>
+<label>Purga y desperdicio (%)<input id="waste" type="number" min="0" step="1" value="10"></label>
+</div>
+<p class="note">Si una pieza es multicolor con AMS, sube el % de purga.</p></fieldset>
+
+<fieldset style="--c:var(--amber)"><legend>Máquina</legend>
+<div class="g">
+<label>Consumo promedio (W)<input id="w" type="number" min="0" step="1" value="150"></label>
+<label>Tarifa de luz ($/kWh)<input id="kwh" type="number" min="0" step="0.01" value="2.5"></label>
+<label>Precio de la impresora ($)<input id="pp" type="number" min="0" step="100" value="16000"></label>
+<label>Vida útil (horas)<input id="life" type="number" min="1" step="100" value="5000"></label>
+<label>Mantenimiento ($/hora)<input id="mant" type="number" min="0" step="0.1" value="1"></label>
+</div>
+<p class="note">Valores de ejemplo: ajústalos a tu P2S y a tu recibo de luz una vez y se quedan guardados.</p></fieldset>
+
+<fieldset style="--c:var(--green)"><legend>Trabajo y extras</legend>
+<div class="g">
+<label>Diseño / preparación (h)<input id="prep" type="number" min="0" step="0.25" value="0.5"></label>
+<label>Postproceso (h)<input id="post" type="number" min="0" step="0.25" value="0.25"></label>
+<label>Atención al cliente (h)<input id="att" type="number" min="0" step="0.25" value="0.25"></label>
+<label>Tu tarifa ($/hora)<input id="rate" type="number" min="0" step="5" value="60"></label>
+<label>Packaging ($)<input id="pack" type="number" min="0" step="1" value="15"></label>
+<label>Otros extras ($)<input id="extra" type="number" min="0" step="1" value="0"></label>
+</div>
+<p class="note">Atención al cliente: mensajes, ajustes y entrega. Otros extras: pintura, imanes, envío. Todo se cobra por pedido.</p></fieldset>
+
+<fieldset style="--c:#b05cff"><legend>Venta y mercado</legend>
+<div class="g">
+<label>Comisión de venta (%)<input id="com" type="number" min="0" max="90" step="0.5" value="0"></label>
+<label>Impuestos (%)<input id="tax" type="number" min="0" max="90" step="0.5" value="0"></label>
+<label>Competencia: precio más bajo ($)<input id="cmin" type="number" min="0" step="1" value=""></label>
+<label>Competencia: precio más alto ($)<input id="cmax" type="number" min="0" step="1" value=""></label>
+<label>Tu precio final ($, opcional)<input id="final" type="number" min="0" step="1" value=""></label>
+</div>
+<p class="note">Comisión: lo que cobra Mercado Libre, Etsy o la pasarela de pago (0 si vendes directo). La competencia es por el mismo pedido: sirve para ver el rango que acepta el mercado, no para copiar precios. Si el producto tiene valor percibido alto (personalizado, regalo, buen empaque), cobra arriba del sugerido y pon ese precio en "Tu precio final".</p></fieldset>
+
+<fieldset style="--c:var(--ink)"><legend>Riesgo y ganancia</legend>
+<div class="g">
+<label>Riesgo de falla (%)<input id="fail" type="number" min="0" step="1" value="10"></label>
+<label>Margen de ganancia (%)<input id="margin" type="number" min="0" step="5" value="40"></label>
+<label>Redondear a<select id="round">
+<option value="1">Sin redondeo</option>
+<option value="5">$5</option>
+<option value="10" selected>$10</option>
+<option value="50">$50</option>
+</select></label>
+</div></fieldset>
+<button type="button" id="reset" class="ghost">Restaurar valores de ejemplo</button>
+</form>
+
+<style>
+.res{position:sticky;top:16px;background:var(--card);border-radius:16px;padding:22px;border-top:6px solid var(--red)}
+.big{font-size:clamp(40px,7vw,60px);font-weight:800;line-height:1}
+.sub{color:var(--soft);font-size:14px;margin-top:4px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.kpis b{display:block;font-size:20px}
+.kpis span{font-size:13px;color:var(--soft)}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5.5em;align-items:center;gap:8px;font-size:14px;margin:7px 0}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:7px}
+.row em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.mk{margin:0 0 16px;font-size:14px}.mk .trk{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--line),#b05cff55,var(--line));margin:22px 0 6px}.mk .pin{position:absolute;top:-6px;width:4px;height:24px;border-radius:2px;background:var(--red);transform:translateX(-2px)}.mk .lb{display:flex;justify-content:space-between;color:var(--soft);font-size:13px}.warn{color:var(--red)}
+#msg{font-size:14px;color:var(--green);min-height:1.4em;margin-top:8px}
+.pl{font-size:14px;margin:12px 0 0;padding:0;list-style:none}
+.pl li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+</style>
+<aside><div class="res">
+<div class="sub" id="plabel">Precio sugerido del pedido</div>
+<div class="big" id="price">$0</div>
+<div class="sub" id="per"></div>
+<div class="kpis">
+<div><b id="cost">$0</b><span>Costo total</span></div>
+<div><b id="profit">$0</b><span>Ganancia neta (% sobre costo)</span></div>
+<div><b id="hours">0 h</b><span>Impresión</span></div>
+</div>
+<div id="mkt"></div>
+<h2 style="font-size:19px;margin-bottom:6px">Desglose</h2>
+<div id="rows"></div>
+<ul class="pl" id="perItem"></ul>
+<div class="acts">
+<button type="button" id="copy">Copiar cotización</button>
+<button type="button" id="save" class="ghost">Guardar en historial</button>
+</div>
+<div id="msg" role="status"></div>
+</div></aside>
+</main>
+
+<style>
+#hist{padding:8px 16px 48px}
+#hist h2{font-size:clamp(24px,3.5vw,32px);border-left:6px solid var(--green);padding-left:12px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;color:var(--soft);font-weight:600;font-size:13px;border-bottom:2px solid var(--line);padding:8px 6px}
+td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+td button{min-height:40px;padding:6px 12px;font-size:14px}
+td select,td input{margin:0;min-width:9em;font-size:14px;padding:6px 8px;min-height:40px}
+.empty{color:var(--soft)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<section id="hist" class="wrap">
+<h2>Historial de cotizaciones</h2>
+<div id="histBody"><p class="empty">Aún no hay cotizaciones guardadas.</p></div>
+<p class="note">Registra cliente, producto, fecha, estado y entrega de cada pedido. El historial se guarda en este navegador.</p>
+</section>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const MATS=[['PLA','PLA'],['SILK','PLA Silk / Matte'],['PETG','PETG'],['TPU','TPU'],['ABS','ABS / ASA']];
+const ids=['nombre','p_PLA','p_SILK','p_PETG','p_TPU','p_ABS','waste','w','kwh','pp','life','mant','prep','post','att','rate','pack','extra','com','tax','cmin','cmax','final','fail','margin','round'];
+const defs={};ids.forEach(i=>defs[i]=$(i).value);
+const defItems=()=>[{n:'Pesa con logo',m:'PLA',g:37,h:1.3,q:1}];
+const KEY='cotizador3d.v2',HKEY='cotizador3d.hist';
+const EST=['Cotizado','Aceptado','En producción','Listo','Entregado','Cancelado'];
+let items=defItems(),hist=[];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
+const n=i=>num($(i).value);
+const mx=v=>'$'+v.toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});
+const m0=v=>(v<0?'-$':'$')+Math.abs(Math.round(v)).toLocaleString('es-MX');
+const fields=()=>{const s={};ids.forEach(i=>s[i]=$(i).value);return s};
+function load(st){
+  if(!st)return;
+  if(st.f)ids.forEach(i=>{if(st.f[i]!=null)$(i).value=st.f[i]});
+  if(Array.isArray(st.items)&&st.items.length)items=st.items;
+}
+try{
+  const old=JSON.parse(localStorage.getItem('cotizador3d.v1')||'null');
+  const cur=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(cur)load(cur);
+  else if(old){const f={};ids.forEach(i=>{if(old[i]!=null)f[i]=old[i]});if(old.pkg!=null)f.p_PLA=old.pkg;load({f,items:[{n:old.nombre||'Pieza',m:'PLA',g:num(old.g),h:num(old.h),q:num(old.qty)||1}]})}
+  hist=JSON.parse(localStorage.getItem(HKEY)||'[]');if(!Array.isArray(hist))hist=[];
+}catch(e){}
+function drawItems(){
+  $('items').innerHTML=items.map((it,k)=>`<div class="item" data-k="${k}">
+<label class="nm">Pieza<input data-f="n" type="text" value="${esc(it.n)}"></label>
+<label>Material<select data-f="m">${MATS.map(([v,l])=>`<option value="${v}"${v===it.m?' selected':''}>${l}</option>`).join('')}</select></label>
+<label>Gramos c/u<input data-f="g" type="number" min="0" step="0.1" value="${esc(it.g)}"></label>
+<label>Horas c/u<input data-f="h" type="number" min="0" step="0.05" value="${esc(it.h)}"></label>
+<label>Cantidad<input data-f="q" type="number" min="1" step="1" value="${esc(it.q)}"></label>
+<button type="button" class="ghost" data-del="${k}" aria-label="Quitar pieza"${items.length<2?' disabled':''}>×</button></div>`).join('');
+}
+let last=null;
+function calc(){
+  const price=m=>n('p_'+m);
+  let material=0,h=0,qt=0;const per=[];
+  items.forEach(it=>{const q=Math.max(1,Math.round(num(it.q)));const mat=num(it.g)*q*(1+n('waste')/100)*price(it.m)/1000;material+=mat;h+=num(it.h)*q;qt+=q;per.push([it.n||'Pieza',q,mat])});
+  const luz=h*n('w')/1000*n('kwh');
+  const desgaste=h*n('pp')/Math.max(1,n('life'));
+  const mant=h*n('mant');
+  const trabajo=(n('prep')+n('post')+n('att'))*n('rate');
+  const pack=n('pack');
+  const extras=n('extra');
+  const riesgo=(material+luz+desgaste+mant)*n('fail')/100;
+  const costo=material+luz+desgaste+mant+trabajo+pack+extras+riesgo;
+  const r=parseFloat($('round').value)||1;
+  const fee=Math.min(0.9,(n('com')+n('tax'))/100);
+  const sug=Math.ceil(costo*(1+n('margin')/100)/(1-fee)/r)*r;
+  const fin=n('final');
+  const precio=fin>0?fin:sug;
+  const comision=precio*n('com')/100,impuestos=precio*n('tax')/100;
+  const gan=precio-costo-comision-impuestos;
+  const parts=[['Filamento',material,'var(--red)'],['Luz',luz,'var(--amber)'],['Desgaste',desgaste,'var(--blue)'],['Mantenimiento',mant,'#7a8494'],['Mano de obra',trabajo,'var(--green)'],['Packaging',pack,'#2bb3c0'],['Extras',extras,'#b05cff'],['Riesgo de falla',riesgo,'#ff7a45'],['Comisión',comision,'#c2185b'],['Impuestos',impuestos,'#8d6e63'],['Ganancia',Math.max(0,gan),'var(--ink)']].filter(p=>p[1]>0||['Filamento','Ganancia'].includes(p[0]));
+  const top=Math.max(...parts.map(p=>p[1]),0.01);
+  $('rows').innerHTML=parts.map(([l,v,c])=>`<div class="row"><span>${l}</span><div class="bar"><i style="width:${Math.max(0,v/top*100)}%;background:${c}"></i></div><em>${mx(v)}</em></div>`).join('');
+  $('price').textContent=m0(precio);
+  $('plabel').textContent=fin>0?`Tu precio final (sugerido: ${m0(sug)})`:'Precio sugerido del pedido';
+  const mpct=costo>0?Math.round(gan/costo*100):0;
+  const lo=n('cmin'),hi=n('cmax');let mk='';
+  if(lo>0&&hi>lo){const a=Math.min(lo,precio)*0.9,b=Math.max(hi,precio)*1.1,pos=v=>((v-a)/(b-a)*100).toFixed(1);
+    const where=precio<lo?'Por debajo del rango de la competencia: probablemente estás regalando margen.':precio>hi?'Arriba del rango: justifícalo con valor percibido (personalización, empaque, calidad).':'Dentro del rango que acepta el mercado.';
+    mk=`<div class="mk"><div class="trk"><span style="position:absolute;left:${pos(lo)}%;right:${(100-pos(hi))}%;top:0;bottom:0;background:#b05cff;border-radius:6px;opacity:.55"></span><span class="pin" style="left:${pos(precio)}%"></span></div><div class="lb"><span>Competencia ${m0(lo)} – ${m0(hi)}</span><span>Tú ${m0(precio)}</span></div><div>${where}</div></div>`}
+  if(gan<0)mk+=`<div class="mk warn">Con este precio pierdes ${m0(-gan)}. Sube el precio o reduce costos.</div>`;
+  $('mkt').innerHTML=mk;
+  $('per').textContent=`${items.length} ${items.length===1?'tipo de pieza':'tipos de pieza'} · ${qt} ${qt===1?'pieza':'piezas'}`;
+  $('cost').textContent=m0(costo);
+  $('profit').textContent=`${m0(gan)} (${mpct}%)`;
+  $('hours').textContent=(Math.round(h*10)/10)+' h';
+  $('perItem').innerHTML=items.length>1?per.map(([nm,q,mat])=>`<li><span>${esc(nm)} × ${q}</span><span>filamento ${mx(mat)}</span></li>`).join(''):'';
+  last={precio,costo,h,qt,gan};
+  const st={f:fields(),items};
+  try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
+  window.claude?.hot?.snapshot?.(()=>({f:fields(),items}));
+}
+function drawHist(){
+  if(!hist.length){$('histBody').innerHTML='<p class="empty">Aún no hay cotizaciones guardadas.</p>';return}
+  $('histBody').innerHTML=`<table class="stack"><thead><tr><th>Fecha</th><th>Pedido</th><th>Piezas</th><th>Precio</th><th>Ganancia</th><th>Estado</th><th>Entrega</th><th></th></tr></thead><tbody>${hist.map((x,k)=>`<tr><td>${esc(x.d)}</td><td>${esc(x.nombre)}</td><td class="n">${esc(x.qt)}</td><td class="n"><b>${m0(num(x.precio))}</b></td><td class="n">${x.gan!=null?m0(num(x.gan)):'—'}</td><td><select data-est="${k}" aria-label="Estado">${EST.map(e=>`<option${e===(x.est||EST[0])?' selected':''}>${e}</option>`).join('')}</select></td><td><input type="date" data-ent="${k}" value="${esc(x.ent||'')}" aria-label="Fecha de entrega"></td><td><button type="button" class="ghost" data-load="${k}">Abrir</button> <button type="button" class="ghost" data-rm="${k}">Borrar</button></td></tr>`).join('')}</tbody></table>`;
+}
+$('histBody').addEventListener('change',e=>{const s=e.target;if(s.dataset.est){hist[+s.dataset.est].est=s.value;saveHist()}if(s.dataset.ent){hist[+s.dataset.ent].ent=s.value;saveHist()}});
+function saveHist(){try{localStorage.setItem(HKEY,JSON.stringify(hist))}catch(e){}}
+$('items').addEventListener('input',e=>{const el=e.target,row=el.closest('.item');if(!row||!el.dataset.f)return;const it=items[+row.dataset.k];it[el.dataset.f]=['g','h','q'].includes(el.dataset.f)?el.value:el.value;calc()});
+$('items').addEventListener('change',e=>{const el=e.target,row=el.closest('.item');if(!row||!el.dataset.f)return;items[+row.dataset.k][el.dataset.f]=el.value;calc()});
+$('items').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b||items.length<2)return;items.splice(+b.dataset.del,1);drawItems();calc()});
+$('add').addEventListener('click',()=>{items.push({n:'Pieza '+(items.length+1),m:'PLA',g:0,h:0,q:1});drawItems();calc();const ins=$('items').querySelectorAll('.item:last-child input');ins[0]?.focus();ins[0]?.select()});
+$('f').addEventListener('input',e=>{if(!e.target.closest('.item'))calc()});
+$('f').addEventListener('change',e=>{if(!e.target.closest('.item'))calc()});
+$('reset').addEventListener('click',()=>{ids.forEach(i=>$(i).value=defs[i]);items=defItems();drawItems();calc();$('msg').textContent='Valores de ejemplo restaurados.'});
+function quoteText(){
+  const lines=[`Cotización: ${$('nombre').value||'Impresión 3D'}`];
+  items.forEach(it=>{const m=MATS.find(x=>x[0]===it.m);lines.push(`• ${it.n||'Pieza'} × ${Math.max(1,Math.round(num(it.q)))} (${m?m[1]:it.m}, ${num(it.g)} g c/u)`)});
+  lines.push(`Tiempo de impresión: ${Math.round(last.h*10)/10} h`,`Precio total: ${m0(last.precio)} MXN`);
+  if(last.qt>1)lines.push(`Promedio por pieza: ${m0(last.precio/last.qt)} MXN`);
+  return lines.join('\n');
+}
+$('copy').addEventListener('click',async()=>{if(!last)return;try{await navigator.clipboard.writeText(quoteText());$('msg').textContent='Cotización copiada.'}catch(e){$('msg').textContent='No se pudo copiar en este visor.'}});
+$('save').addEventListener('click',()=>{
+  if(!last)return;const t=new Date();
+  const d=`${String(t.getDate()).padStart(2,'0')}/${String(t.getMonth()+1).padStart(2,'0')}/${t.getFullYear()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`;
+  hist.unshift({d,nombre:$('nombre').value||'Pedido',qt:last.qt,costo:last.costo,precio:last.precio,gan:last.gan,est:EST[0],ent:'',st:{f:fields(),items:JSON.parse(JSON.stringify(items))}});
+  saveHist();drawHist();$('msg').textContent='Guardada en el historial.';
+});
+$('histBody').addEventListener('click',e=>{
+  const l=e.target.closest('[data-load]'),r=e.target.closest('[data-rm]');
+  if(l){const x=hist[+l.dataset.load];if(x?.st){load(x.st);items=JSON.parse(JSON.stringify(x.st.items));drawItems();calc();$('msg').textContent=`Abierta: ${x.nombre}`;window.scrollTo({top:0,behavior:'smooth'})}}
+  if(r){const k=+r.dataset.rm;if(r.dataset.sure){hist.splice(k,1);saveHist();drawHist();$('msg').textContent='Cotización borrada.'}else{r.dataset.sure='1';r.textContent='¿Seguro?'}}
+});
+const start=d=>{if(d&&(d.f||d.items))load(d);drawItems();calc();drawHist()};
+const hot=window.claude?.hot;
+hot?.ready?hot.ready(start):start(hot?.data??null);
+}
+</script>
+<script>
+if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+</script>
+</body>
+</html>
