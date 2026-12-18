@@ -6,6 +6,18 @@ A free, installable web app to price 3D prints using **real costs**, not just fi
 
 > 🇲🇽 Calculadora gratuita para cotizar impresiones 3D con todos los costos reales. Se puede instalar en el celular y funciona sin internet.
 
+## How I approached it
+
+**Problem.** I started selling 3D prints and had no reliable way to price them. Charging only for filament meant losing money on electricity, printer wear, my time, packaging and failed prints.
+
+**Analysis.** I listed every real cost of a print and studied a 3D-printing business course (Operación Vortex 3D) to add what I was missing: customer service time, sales fees, taxes and how to compare against competitor prices instead of just doubling the cost.
+
+**Process.** I defined the requirements (multi-part orders, order history with status, a quote I can paste into WhatsApp, and a phone app that works offline) and built it with an AI assistant (Claude), which wrote the code. I tested each version with real prints and asked for changes until the numbers made sense.
+
+**Result.** A free, public tool I now use to quote my own prints, installable on any phone.
+
+**Note:** I didn't write the code myself. This project shows how I analyze a problem and solve it with the tools available, not my programming skills.
+
 ## Features
 
 - **Multi-part orders**: each part has its own material, grams, print hours and quantity.
@@ -40,7 +52,7 @@ Default values (printer power, electricity rate, printer price, lifetime) are ex
 
 ## Tech
 
-Plain HTML, CSS and JavaScript in a single file — no frameworks, no build step. A service worker and web manifest make it an offline-capable PWA, hosted on GitHub Pages.
+Generated with AI assistance: plain HTML, CSS and JavaScript in a single file — no frameworks, no build step. A service worker and web manifest make it an offline-capable PWA, hosted on GitHub Pages.
 
 ## Run locally
 
